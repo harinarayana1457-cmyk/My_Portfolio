@@ -13,6 +13,7 @@ import {
   User,
 } from 'lucide-react';
 import { FaultyTerminalBackground } from './components/FaultyTerminalBackground';
+import { CrtBarrelFilter } from './components/CrtBarrelFilter';
 import { CrtConfig, CrtControlsDrawer } from './components/CrtControlsDrawer';
 import {
   InteractiveShell,
@@ -202,6 +203,9 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen w-full bg-[#050709] text-zinc-100 overflow-x-hidden flex flex-col">
+      {/* SVG CRT Barrel Curvature Filter synced to crtConfig.curvature */}
+      <CrtBarrelFilter curvature={crtConfig.curvature} id="crt-barrel-warp" />
+
       {/* WebGL FaultyTerminalBackground (fixed full-bleed) */}
       <div className="fixed inset-0 z-0">
         <FaultyTerminalBackground
@@ -335,7 +339,20 @@ export default function App() {
 
       {/* Main Terminal Window Stage */}
       <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-3 md:px-6 py-5 md:py-8 flex flex-col">
-        <div className="term-panel rounded-xl overflow-hidden flex flex-col flex-1">
+        <div
+          className="term-panel crt-curved-shell rounded-xl overflow-hidden flex flex-col flex-1 relative"
+          style={{
+            filter: crtConfig.curvature > 0.001 ? 'url(#crt-barrel-warp)' : undefined,
+            borderRadius: `${Math.round(12 + crtConfig.curvature * 90)}px`,
+          }}
+        >
+          {/* Subtle curved CRT glass reflection sheen */}
+          {crtConfig.curvature > 0.001 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-20 crt-glass-sheen"
+            />
+          )}
           {/* Terminal Window Chrome */}
           <div className="flex items-center justify-between px-4 py-2.5 bg-black/55 border-b border-white/10 text-[11px]">
             <div className="flex items-center gap-2">
