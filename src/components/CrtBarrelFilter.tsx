@@ -7,15 +7,15 @@ interface CrtBarrelFilterProps {
 }
 
 /**
- * Generates a smooth 2D barrel-distortion displacement map matching the
- * WebGL FaultyTerminalBackground shader's `barrel(uv)` formula:
- *   c = (1 + uCurvature * dot(c, c)) * c
+ * Generates a 2D convex dome / forward-bulge displacement map for SVG feDisplacementMap.
  *
- * Because displacement is 0 at the center and grows smoothly toward the edges,
- * text in the middle stays crisp while the window borders and corners visibly
- * curve in sync with the WebGL background.
+ * Formula: offset = p * (r² - 1)
+ * - Interior (r² < 1): negative radial sample offset -> magnifies & bulges the center
+ *   forward toward the viewer like a 3D convex CRT glass screen.
+ * - Mid-edges (r² = 1): zero offset -> edges bow fully outward.
+ * - Corners (r² > 1): positive radial sample offset -> corners tuck back into depth.
  */
-function createBarrelMapDataUrl(size = 256): string {
+function createConvexBulgeMapDataUrl(size = 256): string {
   if (typeof document === 'undefined') return '';
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -26,16 +26,16 @@ function createBarrelMapDataUrl(size = 256): string {
   const img = ctx.createImageData(size, size);
   const data = img.data;
 
-  // Max r2 at corners is 2.0 (nx=±1, ny=±1)
   for (let y = 0; y < size; y++) {
     const ny = (y / (size - 1)) * 2 - 1;
     for (let x = 0; x < size; x++) {
       const nx = (x / (size - 1)) * 2 - 1;
       const r2 = nx * nx + ny * ny;
 
-      // Barrel displacement: pull corners inward (bowing edges outward like a CRT)
-      const dx = (nx * r2) / 2; // normalized to [-1, 1]
-      const dy = (ny * r2) / 2;
+      // Convex bulge: magnifies center (r² < 1), bows mid-edges, tucks corners (r² > 1)
+      const factor = r2 - 1.0;
+      const dx = Math.max(-1, Math.min(1, nx * factor));
+      const dy = Math.max(-1, Math.min(1, ny * factor));
 
       const idx = (y * size + x) * 4;
       data[idx] = Math.round(128 + dx * 127); // R -> X displacement
@@ -53,12 +53,13 @@ export const CrtBarrelFilter: React.FC<CrtBarrelFilterProps> = ({
   curvature,
   id = 'crt-barrel-warp',
 }) => {
-  const mapUrl = useMemo(() => createBarrelMapDataUrl(256), []);
+  const mapUrl = useMemo(() => createConvexBulgeMapDataUrl(256), []);
 
   if (!mapUrl || curvature <= 0.001) return null;
 
-  // Map shader curvature (0.05..0.40) to smooth pixel displacement scale
-  const scale = Math.min(Math.max(curvature * 155, 0), 68);
+  // Responsive convex bulge intensity synced to CRT CURVE slider (0.00 .. 0.40)
+  // At default 0.12 -> ~34px smooth convex bulge; at 0.30+ -> dramatic 3D CRT dome
+  const scale = Math.min(Math.max(curvature * 280, 0), 110);
 
   return (
     <svg
@@ -71,10 +72,10 @@ export const CrtBarrelFilter: React.FC<CrtBarrelFilterProps> = ({
       <defs>
         <filter
           id={id}
-          x="-6%"
-          y="-6%"
-          width="112%"
-          height="112%"
+          x="-8%"
+          y="-8%"
+          width="116%"
+          height="116%"
           colorInterpolationFilters="sRGB"
         >
           <feImage
